@@ -1,0 +1,7 @@
+#pragma once
+
+// Copy this file to config.h and fill in the local network/API settings.
+#define NEULA_WIFI_SSID "your-wifi-name"
+#define NEULA_WIFI_PASSWORD "your-wifi-password"
+#define NEULA_API_URL "http://192.168.1.10:8000/v1/reports"
+#define NEULA_API_TOKEN "same-token-as-server-API_TOKEN"
