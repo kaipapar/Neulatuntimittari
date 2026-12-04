@@ -15,7 +15,7 @@
 //
 // Add new topics in https://forum.arduino.cc/c/using-arduino/displays/23 for new questions and issues
 
-#define GxEPD2_102_IS_BW true
+/* #define GxEPD2_102_IS_BW true
 #define GxEPD2_150_BN_IS_BW true
 #define GxEPD2_154_IS_BW true
 #define GxEPD2_154_D67_IS_BW true
@@ -33,10 +33,10 @@
 #define GxEPD2_213_BN_IS_BW true
 #define GxEPD2_213_GDEY0213B74_IS_BW true
 #define GxEPD2_260_IS_BW true
-#define GxEPD2_260_M01_IS_BW true
+#define GxEPD2_260_M01_IS_BW true */
 #define GxEPD2_266_BN_IS_BW true
 #define GxEPD2_266_GDEY0266T90_IS_BW true
-#define GxEPD2_270_IS_BW true
+/* #define GxEPD2_270_IS_BW true
 #define GxEPD2_270_GDEY027T91_IS_BW true
 #define GxEPD2_290_IS_BW true
 #define GxEPD2_290_T5_IS_BW true
@@ -73,8 +73,8 @@
 #define GxEPD2_it60_IS_BW true
 #define GxEPD2_it60_1448x1072_IS_BW true
 #define GxEPD2_it78_1872x1404_IS_BW true
-#define GxEPD2_it103_1872x1404_IS_BW true
-// 3-color e-papers
+#define GxEPD2_it103_1872x1404_IS_BW true */
+/* // 3-color e-papers
 #define GxEPD2_154c_IS_3C true
 #define GxEPD2_154_Z90c_IS_3C true
 #define GxEPD2_213c_IS_3C true
@@ -112,7 +112,7 @@
 #define GxEPD2_565c_GDEP0565D90_IS_7C true
 #define GxEPD2_730c_GDEY073D46_IS_7C true
 #define GxEPD2_730c_ACeP_730_IS_7C true
-#define GxEPD2_730c_GDEP073E01_IS_7C true
+#define GxEPD2_730c_GDEP073E01_IS_7C true */
 
 #if defined(GxEPD2_DISPLAY_CLASS) && defined(GxEPD2_DRIVER_CLASS)
 #define IS_GxEPD2_DRIVER(c, x) (c##x)
