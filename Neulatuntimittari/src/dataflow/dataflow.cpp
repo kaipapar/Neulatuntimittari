@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+#include <debug_serial.h>
 
 #if __has_include("dataflow/config.h")
 #include "dataflow/config.h"
@@ -75,16 +76,42 @@ String utc_iso8601(int64_t monotonicMs) {
 // Connect to the configured access point within a bounded wait.
 bool connect_wifi() {
   if (strlen(NEULA_WIFI_SSID) == 0) {
+    DebugPrintln("dataflow.cpp: Wi-Fi SSID is not configured");
     return false;
   }
-  if (WiFi.status() == WL_CONNECTED) return true;
+  int lastStatus = static_cast<int>(WiFi.status());
+  if (lastStatus == WL_CONNECTED) {
+    DebugPrintln("dataflow.cpp: Wi-Fi already connected");
+    DebugPrintPair("dataflow.cpp: Wi-Fi IP: ", WiFi.localIP());
+    DebugPrintPair("dataflow.cpp: Wi-Fi RSSI: ", WiFi.RSSI());
+    return true;
+  }
+
+  DebugPrintPair("dataflow.cpp: Wi-Fi initial status: ", lastStatus);
   WiFi.mode(WIFI_STA);
   WiFi.begin(NEULA_WIFI_SSID, NEULA_WIFI_PASSWORD);
+  DebugPrintln("dataflow.cpp: Starting Wi-Fi connection");
   const uint32_t wifiStart = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - wifiStart < WIFI_TIMEOUT_MS) {
     delay(100);
+    const int status = static_cast<int>(WiFi.status());
+    if (status != lastStatus) {
+      DebugPrintPair("dataflow.cpp: Wi-Fi status changed: ", status);
+      lastStatus = status;
+    }
   }
-  return WiFi.status() == WL_CONNECTED;
+
+  const int status = static_cast<int>(WiFi.status());
+  if (status == WL_CONNECTED) {
+    DebugPrintln("dataflow.cpp: Wi-Fi connected");
+    DebugPrintPair("dataflow.cpp: Wi-Fi IP: ", WiFi.localIP());
+    DebugPrintPair("dataflow.cpp: Wi-Fi RSSI: ", WiFi.RSSI());
+    return true;
+  }
+
+  DebugPrintPair("dataflow.cpp: Wi-Fi connection timed out; final status: ", status);
+  DebugPrintPair("dataflow.cpp: Wi-Fi connection elapsed ms: ", millis() - wifiStart);
+  return false;
 }
 
 // Synchronize UTC and record the monotonic/epoch pair used to date this session's events.
