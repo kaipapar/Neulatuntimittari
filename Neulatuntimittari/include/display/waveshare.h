@@ -28,3 +28,5 @@ void update_screen_str(const char* input,
 void print_status(uint8_t index);
 void print_stylus(uint8_t stylus);
 void print_hours(uint16_t hours);
+// Draw the Wi-Fi glyph, crossing it out when disconnected.
+void print_wifi_status(bool connected);

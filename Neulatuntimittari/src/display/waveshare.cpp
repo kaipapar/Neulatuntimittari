@@ -180,3 +180,22 @@ void print_hours(uint16_t hours){
 
   }while (display.nextPage());  
 }
+
+// Draw a compact Wi-Fi glyph; a diagonal slash marks a disconnected link.
+void print_wifi_status(bool connected) {
+  const int16_t x = display.width() - 30;
+  const int16_t y = 45;
+  display.setPartialWindow(x, y, 30, 25);
+  display.firstPage();
+  do {
+    display.fillRect(x, y, 30, 25, GxEPD_WHITE);
+    display.drawLine(x + 5, y + 7, x + 15, y + 15, GxEPD_BLACK);
+    display.drawLine(x + 15, y + 15, x + 25, y + 7, GxEPD_BLACK);
+    display.drawLine(x + 9, y + 11, x + 15, y + 16, GxEPD_BLACK);
+    display.drawLine(x + 15, y + 16, x + 21, y + 11, GxEPD_BLACK);
+    display.fillCircle(x + 15, y + 20, 1, GxEPD_BLACK);
+    if (!connected) {
+      display.drawLine(x + 4, y + 3, x + 26, y + 23, GxEPD_BLACK);
+    }
+  } while (display.nextPage());
+}
