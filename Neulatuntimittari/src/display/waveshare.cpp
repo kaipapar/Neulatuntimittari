@@ -1,4 +1,4 @@
-/* 
+/*
 waveshare epaper display functionality
 Karri Korsu 2025
 https://github.com/kaipapar/Neulatuntimittari
@@ -11,172 +11,173 @@ https://github.com/kaipapar/Neulatuntimittari
 #include <GxEPD2_4C.h>
 #include <GxEPD2_7C.h>
 #include <Fonts/FreeMonoBold9pt7b.h>
-// select the display class and display driver class in the following file (new style):
+#include <stdio.h>
+#include <time.h>
 #include "display/GxEPD2_display_selection_new_style.h"
-// or select the display constructor line in one of the following files (old style):
 #include "display/GxEPD2_display_selection.h"
 #include "display/GxEPD2_display_selection_added.h"
 
-#include "time/time.h"
+namespace {
+constexpr uint8_t GRID_COLUMNS = 3;
+constexpr uint8_t GRID_ROWS = 3;
+constexpr int16_t GRID_MARGIN = 6;
+constexpr int16_t CELL_GAP = 3;
+constexpr int16_t LABEL_BASELINE = 18;
+constexpr int16_t VALUE_BASELINE = 39;
 
-void setup_waveshare(){
-    //display.init(115200); // default 10ms reset pulse, e.g. for bare panels with DESPI-C02
-  display.init(115200, true, 2, false); // USE THIS for Waveshare boards with "clever" reset circuit, 2ms reset pulse
+const char *const CELL_LABELS[GRID_ROWS][GRID_COLUMNS] = {
+    {"Status", "Stylus #", "Stylus h"},
+    {"Last sync", "Wi-Fi", "Outbox"},
+    {"HHMM", "DDMMYY", "Queue"},
+};
+
+void cell_bounds(uint8_t cell, int16_t &x, int16_t &y, int16_t &w, int16_t &h) {
+  const uint8_t row = cell / GRID_COLUMNS;
+  const uint8_t column = cell % GRID_COLUMNS;
+  const int16_t usableWidth = display.width() - 2 * GRID_MARGIN - (GRID_COLUMNS - 1) * CELL_GAP;
+  const int16_t usableHeight = display.height() - 2 * GRID_MARGIN - (GRID_ROWS - 1) * CELL_GAP;
+  w = usableWidth / GRID_COLUMNS;
+  h = usableHeight / GRID_ROWS;
+  x = GRID_MARGIN + column * (w + CELL_GAP);
+  y = GRID_MARGIN + row * (h + CELL_GAP);
+  if (column == GRID_COLUMNS - 1) w = display.width() - GRID_MARGIN - x;
+  if (row == GRID_ROWS - 1) h = display.height() - GRID_MARGIN - y;
+}
+
+void draw_cell(uint8_t cell, const char *value, bool drawLabel) {
+  if (cell >= GRID_ROWS * GRID_COLUMNS) return;
+  int16_t x, y, w, h;
+  cell_bounds(cell, x, y, w, h);
+  display.setPartialWindow(x, y, w, h);
+  display.firstPage();
+  do {
+    display.fillScreen(GxEPD_WHITE);
+    display.drawRect(x, y, w, h, GxEPD_BLACK);
+    display.setTextColor(GxEPD_BLACK);
+    display.setTextSize(1);
+    if (drawLabel) {
+      display.setCursor(x + 5, y + LABEL_BASELINE);
+      display.print(CELL_LABELS[cell / GRID_COLUMNS][cell % GRID_COLUMNS]);
+    }
+    if (value && value[0]) {
+      display.setCursor(x + 5, y + VALUE_BASELINE);
+      display.print(value);
+    }
+  } while (display.nextPage());
+}
+}
+
+void setup_waveshare() {
+  display.init(115200, true, 2, false);
   display.setRotation(3);
   display.setFont(&FreeMonoBold9pt7b);
   display.setTextColor(GxEPD_BLACK);
-  display.setTextSize(2,2);
+  display.setTextSize(1);
 }
 
-void print_time_now() // not in use
-{
-  int16_t tbx, tby; uint16_t tbw, tbh;
-  char *time_now = current_time_str();
-  display.getTextBounds(time_now, 0, 0, &tbx, &tby, &tbw, &tbh);
-  // center the bounding box by transposition of the origin:
-  uint16_t wh = FreeMonoBold9pt7b.yAdvance;
-  uint16_t wy = wh;
-  uint16_t x = 0;
-  uint16_t y = wy;
-  display.firstPage();
-  display.setFullWindow();
-  display.setCursor(x, y);
-  display.print(time_now);
-  display.nextPage();
-  display.setCursor(x, display.height()/1.5);
-  display.print(time_now);
-  display.nextPage();
-  // display.clearScreen();
-  display.hibernate();
-  
-}
-
+// Draw a stable 3x3 frame once. Individual data updates redraw only their own cell.
 void setup_ui() {
-// Setting up static UI elements
-  const char * static_elements[] = {"Status","Stylus #", "Wear Hours"};
-  uint16_t y, x;
-  y = x = 0;
-  y = FreeMonoBold9pt7b.yAdvance + 10;
-  x = 5;
-  display.firstPage();
   display.setFullWindow();
-  do {
-    display.setCursor(x, y);
-    display.print(static_elements[0]);
-    display.setCursor(x, y+40);
-    display.print(static_elements[1]);
-    display.setCursor(x, y+80);
-    display.print(static_elements[2]);
-  }while (display.nextPage());
-}
-
-void update_dist() // not in use
-{
-// updating dynamic UI elements
-  uint16_t x = display.width() / 3;
-  uint16_t y = 0;
-  uint16_t w = 50;
-  uint16_t h = 30;  
-  display.setPartialWindow(x,y,w,h);
   display.firstPage();
-  //DebugPrintln("Updating dist *****");
-  //DebugPrint("Dist status::: ");
-  // //DebugPrintln(dist_status);
   do {
     display.fillScreen(GxEPD_WHITE);
-    display.fillRect(x, y, w, h, GxEPD_BLACK);
-    display.setTextColor(GxEPD_WHITE);
-
-    display.setCursor(x,y+FreeMonoBold9pt7b.yAdvance);
-    // display.print(dist_status);
-
-  }while (display.nextPage());  
+    for (uint8_t cell = 0; cell < GRID_ROWS * GRID_COLUMNS; ++cell) {
+      int16_t x, y, w, h;
+      cell_bounds(cell, x, y, w, h);
+      display.drawRect(x, y, w, h, GxEPD_BLACK);
+      display.setCursor(x + 5, y + LABEL_BASELINE);
+      display.print(CELL_LABELS[cell / GRID_COLUMNS][cell % GRID_COLUMNS]);
+    }
+  } while (display.nextPage());
 }
 
-/*Generic function for waveshare prints 
-  min y dist between two elements= */
-void update_screen(uint16_t input,
-                  uint16_t y,
-                  uint16_t x,
-                  uint16_t w,
-                  uint16_t h){
-  if(x==0){
-    x=display.width()-w;
+void update_display_cell(uint8_t row, uint8_t column, const char *value) {
+  if (row >= GRID_ROWS || column >= GRID_COLUMNS) return;
+  draw_cell(row * GRID_COLUMNS + column, value, true);
+}
+
+void print_status(uint8_t index) {
+  static const char *const status[] = {"active", "standby", "sleep"};
+  update_display_cell(0, 0, index < 3 ? status[index] : "Error");
+}
+
+void print_stylus(uint8_t stylus) {
+  char value[5];
+  snprintf(value, sizeof(value), "%u", stylus);
+  update_display_cell(0, 1, value);
+}
+
+void print_hours(uint16_t hours) {
+  char value[8];
+  snprintf(value, sizeof(value), "%u h", hours);
+  update_display_cell(0, 2, value);
+}
+
+void print_last_sync(int64_t epochSeconds) {
+  char timeText[6] = "";
+  char dateText[7] = "";
+  if (epochSeconds > 0) {
+    const time_t seconds = static_cast<time_t>(epochSeconds);
+    struct tm utc;
+    gmtime_r(&seconds, &utc);
+    strftime(timeText, sizeof(timeText), "%H%M", &utc);
+    strftime(dateText, sizeof(dateText), "%d%m%y", &utc);
   }
-  display.setPartialWindow(x,y,w,h);
-  display.firstPage();
-
-  do {
-    display.fillScreen(GxEPD_WHITE);
-    display.fillRect(x, y, w, h, GxEPD_BLACK);
-    display.setTextColor(GxEPD_WHITE);
-    display.setCursor(x+5,y+7+FreeMonoBold9pt7b.yAdvance);
-    display.print(input);
-
-  }while (display.nextPage());  
+  update_display_cell(1, 0, epochSeconds > 0 ? "Available" : "Never");
+  update_display_cell(2, 0, timeText);
+  update_display_cell(2, 1, dateText);
 }
 
-void update_screen_str(const char* input,
-                  uint16_t y,
-                  uint16_t x,
-                  uint16_t w,
-                  uint16_t h){
-
-}
-
-void print_status(uint8_t index){
-  const char* status_str[] = {"Active", "Deactive", "Sleep"};
-  int16_t x = display.width() / 2;
-  int16_t w = display.width()-x;
-  int16_t y = 10;
-  int16_t h = 30;
-  display.setPartialWindow(x,y,w,h);
+void print_wifi_status(bool connected) {
+  int16_t x, y, w, h;
+  cell_bounds(4, x, y, w, h);
+  display.setPartialWindow(x, y, w, h);
   display.firstPage();
-
   do {
     display.fillScreen(GxEPD_WHITE);
-    display.fillRect(x, y, w, h, GxEPD_BLACK);
-    display.setTextColor(GxEPD_WHITE);
-
-    display.setCursor(x,y+7+FreeMonoBold9pt7b.yAdvance);
-    display.print(status_str[index]);
-
-  }while (display.nextPage());  
-
+    display.drawRect(x, y, w, h, GxEPD_BLACK);
+    display.setTextColor(GxEPD_BLACK);
+    display.setTextSize(1);
+    display.setCursor(x + 5, y + LABEL_BASELINE);
+    display.print(CELL_LABELS[1][1]);
+    const int16_t iconX = x + w / 2;
+    const int16_t iconY = y + 23;
+    display.drawLine(iconX - 18, iconY, iconX, iconY + 13, GxEPD_BLACK);
+    display.drawLine(iconX, iconY + 13, iconX + 18, iconY, GxEPD_BLACK);
+    display.drawLine(iconX - 11, iconY + 5, iconX, iconY + 14, GxEPD_BLACK);
+    display.drawLine(iconX, iconY + 14, iconX + 11, iconY + 5, GxEPD_BLACK);
+    display.fillCircle(iconX, iconY + 19, 2, GxEPD_BLACK);
+    if (!connected) display.drawLine(iconX - 19, iconY - 5, iconX + 19, iconY + 22, GxEPD_BLACK);
+  } while (display.nextPage());
 }
-void print_stylus(uint8_t stylus){
-  int16_t x = display.width() * 0.75;
-  int16_t w = (display.width()-x)/2;
-  int16_t y = 50;
-  int16_t h = 30;
-  display.setPartialWindow(x,y,w,h);
-  display.firstPage();
 
+void print_outbox_status(uint8_t status, uint16_t queued) {
+  int16_t x, y, w, h;
+  cell_bounds(5, x, y, w, h);
+  display.setPartialWindow(x, y, w, h);
+  display.firstPage();
   do {
     display.fillScreen(GxEPD_WHITE);
-    display.fillRect(x, y, w, h, GxEPD_BLACK);
-    display.setTextColor(GxEPD_WHITE);
-
-    display.setCursor(x,y+7+FreeMonoBold9pt7b.yAdvance);
-    display.print(stylus);
-
-  }while (display.nextPage());  
-}
-void print_hours(uint16_t hours){
-  int16_t x = display.width() * 0.75;
-  int16_t w = display.width()-x;
-  int16_t y = 110;
-  int16_t h = 30;
-  display.setPartialWindow(x,y,w,h);
-  display.firstPage();
-
-  do {
-    display.fillScreen(GxEPD_WHITE);
-    display.fillRect(x, y, w, h, GxEPD_BLACK);
-    display.setTextColor(GxEPD_WHITE);
-
-    display.setCursor(x,y+7+FreeMonoBold9pt7b.yAdvance);
-    display.print(hours);
-
-  }while (display.nextPage());  
+    display.drawRect(x, y, w, h, GxEPD_BLACK);
+    display.setTextColor(GxEPD_BLACK);
+    display.setTextSize(1);
+    display.setCursor(x + 5, y + LABEL_BASELINE);
+    display.print(CELL_LABELS[1][2]);
+    const int16_t iconX = x + w / 2;
+    const int16_t iconY = y + 24;
+    if (status == 2) { // Pending: arrow up.
+      display.drawLine(iconX, iconY + 15, iconX, iconY, GxEPD_BLACK);
+      display.drawLine(iconX, iconY, iconX - 9, iconY + 9, GxEPD_BLACK);
+      display.drawLine(iconX, iconY, iconX + 9, iconY + 9, GxEPD_BLACK);
+    } else if (status == 1) { // Empty: checkmark.
+      display.drawLine(iconX - 11, iconY + 8, iconX - 3, iconY + 16, GxEPD_BLACK);
+      display.drawLine(iconX - 3, iconY + 16, iconX + 12, iconY, GxEPD_BLACK);
+    } else { // Error: crossed mark.
+      display.drawLine(iconX - 9, iconY, iconX + 9, iconY + 18, GxEPD_BLACK);
+      display.drawLine(iconX + 9, iconY, iconX - 9, iconY + 18, GxEPD_BLACK);
+    }
+  } while (display.nextPage());
+  char count[8];
+  snprintf(count, sizeof(count), "%u", queued);
+  update_display_cell(2, 2, count);
 }
