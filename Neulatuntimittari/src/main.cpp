@@ -39,6 +39,7 @@ void setup()
   Serial.begin(9600);
 
   setup_ui();
+  print_status(2);
   setup_dist();
   setup_reed();
   setup_btn();
@@ -46,6 +47,9 @@ void setup()
   print_wifi_status(false);
   dataflow::begin_session();
   print_wifi_status(dataflow::wifi_connected());
+  print_last_sync(dataflow::last_sync_epoch_seconds());
+  const dataflow::OutboxStatus initialOutbox = dataflow::outbox_status();
+  print_outbox_status(initialOutbox.code, initialOutbox.queued_sessions);
   // initialize LED digital pin as an output.
   pinMode(LED_BUILTIN, OUTPUT);
   boot_cnt++;
@@ -65,7 +69,7 @@ void loop()
   get_struct_csv(&id_hours);
   DebugPrintln(id_hours.hours[id_hours.active]);
   DebugPrint("^hours on startup");
-  print_hours(convert_ms_m(id_hours.hours[id_hours.active])); // prints ms for easier testing
+  print_hours(convert_ms_h(id_hours.hours[id_hours.active]));
   print_stylus(id_hours.active);
   delay(4000); // give time to poll reed on startup
   while (1)
@@ -120,6 +124,11 @@ void loop()
       print_hours(convert_ms_h(id_hours.hours[id_hours.active])); // prints hours
       DebugPrintPair("main.cpp.line89: hours postlog: ", id_hours.hours[id_hours.active]);
       dataflow::finish_session(current_time_ms());
+      {
+        print_last_sync(dataflow::last_sync_epoch_seconds());
+        const dataflow::OutboxStatus finalOutbox = dataflow::outbox_status();
+        print_outbox_status(finalOutbox.code, finalOutbox.queued_sessions);
+      }
       // timer is reset upon boot
       //get_struct_csv(&id_hours);
       go_sleep(1, (gpio_num_t)REED_PIN);

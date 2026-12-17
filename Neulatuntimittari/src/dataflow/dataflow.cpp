@@ -126,6 +126,10 @@ bool synchronize_clock() {
       clockAnchorMonotonicMs = monotonic_ms();
       clockAnchorEpochMs = static_cast<int64_t>(now) * 1000;
       clockReady = true;
+      Preferences preferences;
+      preferences.begin("neula", false);
+      preferences.putLong64("last_sync", static_cast<int64_t>(now));
+      preferences.end();
       return true;
     }
     delay(100);
@@ -287,5 +291,39 @@ void finish_session(int64_t monotonicEndMs) {
 // Report the current Wi-Fi link state for the e-paper status indicator.
 bool wifi_connected() {
   return WiFi.status() == WL_CONNECTED;
+}
+
+int64_t last_sync_epoch_seconds() {
+  Preferences preferences;
+  preferences.begin("neula", true);
+  const int64_t timestamp = preferences.getLong64("last_sync", 0);
+  preferences.end();
+  return timestamp;
+}
+
+OutboxStatus outbox_status() {
+  OutboxStatus result = {0, 0};
+  File root = LittleFS.open("/");
+  if (!root) return result;
+  root.close();
+  if (!LittleFS.exists(OUTBOX_PATH)) {
+    result.code = 1;
+    return result;
+  }
+
+  File file = LittleFS.open(OUTBOX_PATH, "r");
+  if (!file) return result;
+  JsonDocument outbox;
+  const DeserializationError error = deserializeJson(outbox, file);
+  file.close();
+  if (error) return result;
+  const String outboxDeviceId = outbox["device_id"].as<String>();
+  if (outboxDeviceId != deviceId || !outbox["sessions"].is<JsonArray>()) return result;
+
+  const size_t count = outbox["sessions"].as<JsonArray>().size();
+  if (count > UINT16_MAX) return result;
+  result.queued_sessions = static_cast<uint16_t>(count);
+  result.code = count == 0 ? 1 : 2;
+  return result;
 }
 }
